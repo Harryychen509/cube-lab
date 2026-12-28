@@ -25,14 +25,24 @@
 
 ## Podman 容器运行
 
-Windows 请先按 [Podman Desktop 安装指南](https://podman-desktop.io/docs/installation/windows-install) 配置并启动 Podman machine。在 PowerShell 里执行 `podman info` 确认引擎可用。先停止占用 4107 的本机版，再双击 **start-podman.cmd**。首次构建需要联网下载 Node 镜像和 npm 依赖。后续启动复用已有镜像。启动后可在 Podman Desktop 的 Containers 查看 cube-lab-demo。
+Windows 安装 [Podman CLI](https://podman.io/getting-started/installation) 后打开 PowerShell。使用 WSL 2 时需先在 Windows 启用它。执行 `podman machine list`，没有机器时执行 `podman machine init`，机器已停止时执行 `podman machine start`。用 `podman info` 验证连接。
 
-在含有 Containerfile 的目录也可以分别运行以下命令。更新代码或模型后，先停止旧容器，再重新构建并运行。
+关闭占用 4107 的本机版后，双击 **start-podman.cmd**。浏览器会打开 http://127.0.0.1:4107/ 。执行 `podman stop cube-lab-demo` 停止服务，容器自动删除，镜像留在本机供下次启动使用。
 
-```sh
-podman build -f Containerfile -t localhost/cube-lab:demo .
-podman run -d --rm --name cube-lab-demo -p 127.0.0.1:4107:4107 localhost/cube-lab:demo
+### 项目镜像源
+
+默认从 Amazon ECR Public 下载 Node.js 22.24.0 trixie。Containerfile 锁定镜像索引的 SHA-256。配置只影响本项目的基础镜像。Podman machine 初始化、npm 和 GitHub 上的原生依赖仍通过各自的下载地址获取。
+
+在 Containerfile 所在目录手动构建或更新时执行以下命令。旧容器运行中时先停止它。
+
+```powershell
+podman build -f Containerfile -t localhost/cube-lab:node-797b6501 .
+podman run -d --rm --name cube-lab-demo -p 127.0.0.1:4107:4107 localhost/cube-lab:node-797b6501
 podman logs cube-lab-demo
 ```
 
-浏览器访问 http://127.0.0.1:4107/ 。容器内运行 Node、Cube 和随镜像打包的 SQLite 模拟库。端口只映射到本机。结束练习后执行 `podman stop cube-lab-demo`，容器随即删除，镜像可继续使用。
+如需切换到 DaoCloud，可在 PowerShell 里指定源并重新构建，然后双击启动脚本。公司内部镜像仓库也可以使用同样的参数，填入含仓库路径、不带标签的镜像名，仓库中需要有相同摘要的镜像。
+
+```powershell
+podman build --build-arg NODE_REPOSITORY=docker.m.daocloud.io/library/node -f Containerfile -t localhost/cube-lab:node-797b6501 .
+```
