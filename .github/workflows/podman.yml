@@ -16,3 +16,22 @@ jobs:
           trap 'podman logs cube-lab-demo; podman stop cube-lab-demo' EXIT
           curl -fsS --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:4107/ -o /dev/null
           podman exec cube-lab-demo node launch.js --test
+      - name: Export and test offline installation
+        run: |
+          set -o pipefail
+          podman save --format docker-archive localhost/cube-lab:podman | gzip -1 > cube-lab-amd64.tar.gz
+          sha256sum cube-lab-amd64.tar.gz > SHA256SUMS
+          podman rmi localhost/cube-lab:podman
+          sh run-offline.sh
+          trap 'podman logs cube-lab-demo; podman stop cube-lab-demo' EXIT
+          curl -fsS --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:4107/ -o /dev/null
+          podman exec cube-lab-demo node launch.js --test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cube-lab-offline-linux-amd64
+          compression-level: 0
+          retention-days: 14
+          path: |
+            cube-lab-amd64.tar.gz
+            SHA256SUMS
+            run-offline.sh
