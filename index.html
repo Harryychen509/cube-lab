@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cube Lab · PRG 查询实验室</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f7;color:#182f3b;font:16px/1.65 system-ui}
+main{max-width:1220px;margin:auto;padding:32px 4%}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+header{color:#126c62;font-weight:650}
+h1{font-size:30px;margin:24px 0 4px}
+h2{font-size:17px;margin:0}
+p{margin:6px 0 16px}
+button,select{cursor:pointer;color:inherit;font:inherit;font-size:15px;background:white;padding:9px 15px;border:1px solid #cddade;border-radius:8px}
+button:hover,button.active,#run{background:#10685f;color:white}
+nav{justify-content:flex-start;margin:22px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+section,details{background:white;border:1px solid #d9e3e7;border-radius:14px;padding:20px;min-width:0;overflow:auto}
+textarea,pre,code{font:14px/1.55 Menlo,monospace}
+textarea,pre{width:100%;border-radius:8px;padding:14px;tab-size:2}
+textarea{background:#122c38;color:#c6f5e6;border:none;height:380px;resize:vertical;margin:14px 0 0}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#eff4f5}
+table{width:100%;border-collapse:collapse;font-size:14px;margin:12px 0 20px}
+td,th{text-align:left;padding:8px;border-bottom:1px solid #e4ebed}
+th{color:#126c62;background:#eff7f5}
+summary{cursor:pointer;font-weight:600}
+details{margin:16px 0}
+small,#status{color:#506976;font-size:14px}
+#task{border-left:4px solid #d98739;padding-left:12px}
+@media(max-width:800px){.grid{grid-template-columns:1fr}main{padding:16px}}
+</style>
+<main>
+<header><span>Cube Lab　/　PRG 查询实验室</span><small>本地模拟数据 · SQLite × Cube Core</small></header>
+<details><summary>先看数据表与 Cube 模型</summary>
+<p>product 存放 6 个机型。prg 的一行代表一个版本、一个机型、一个地区、一个预测月的数量。两个版本对同一季度做预测，比较时要分开统计。</p>
+<pre>product (id, brand, family)
+          ↑ 多条预测对应同一机型
+prg (id, product_id, version, geo, month, volume)</pre>
+<p>在 model/cubes/prg.yml 中定义指标和关联。下面的 total 让 Cube 知道需要对 volume 求和。选择 product.brand 时，Cube 会根据 joins 自动关联产品表。</p>
+<pre>measures:
+  - name: total
+    sql: volume
+    type: sum
+joins:
+  - name: product
+    sql: "{CUBE}.product_id = {product.id}"
+    relationship: many_to_one</pre>
+<p>可用指标为 prg.total、prg.records。可用维度为 prg.version、prg.geo、prg.month、product.brand、product.family。</p></details>
+<nav id="tabs"></nav>
+<h1 id="title"></h1><p id="intro"></p><p id="task"></p>
+<div class="grid">
+<section><div class="row"><h2>Cube Query · JSON</h2><button id="reset">恢复示例</button><button id="run">运行查询 ↵</button></div>
+<textarea id="editor" spellcheck="false" aria-label="Cube Query"></textarea>
+<small>按 ⌘ + Enter 运行。切换练习会载入对应示例。</small></section>
+<section><div class="row"><h2>查询结果</h2><span id="status" role="status"></span></div>
+<div id="result"></div><h2>Cube 生成的 SQL</h2><pre id="sql"></pre>
+<small>SQL 中的 ? 按顺序对应下方参数。表格数字已加千位分隔符。</small></section>
+</div>
+<details id="answer"><summary>查看练习答案与计算方法</summary><p id="hint"></p></details>
+</main>
+<script>
+const el = id => document.getElementById(id);
+const eq = (member,value) => ({member,operator:'equals',values:[value]});
+const version = eq('prg.version','203502');
+const orbito = eq('product.brand','Orbito');
+const lessons = [
+  ['版本','每个版本有多少 PRG？','measures 决定算什么。prg.total 对数量求和，prg.records 统计记录数。dimensions 决定按什么分组。','试一试：删除 "prg.records" 和它前面的逗号，再运行。总量会改变吗？',
+  {measures:['prg.total','prg.records'],dimensions:['prg.version'],order:{'prg.version':'asc'}},
+  '两个版本各 72 行。203501 合计 316,400，203502 合计 358,500。删除记录数指标不影响总量。'],
+  ['筛选','203502 版的 PRG 总量是多少？','filters 限定参与计算的记录。equals 表示精确匹配。这个示例把版本写在 JSON 中。','试一试：把 203502 改成 203501，比较两次的总量。',
+  {measures:['prg.total'],filters:[version]},
+  '203502 为 358,500，203501 为 316,400。新版减旧版，变化为 +42,100。'],
+  ['关联','各品牌分别有多少 PRG？','product.brand 来自产品表，prg.total 来自预测表。观察下方 SQL 中自动出现的 LEFT JOIN。','试一试：将 product.brand 换成 product.family，观察结果行数。',
+  {measures:['prg.total'],dimensions:['product.brand'],filters:[version]},
+  '4 个品牌会拆成 6 个机型。各行相加仍为 358,500。Orbito 为 115,850，占比为 115,850 ÷ 358,500 × 100% ≈ 32.32%。'],
+  ['地区','Orbito 在各 GEO 的 PRG 是多少？','两个 filters 条件同时生效。先限定版本和品牌，再按地区分组。','试一试：把 prg.geo 改为 prg.month，查看同一品牌分月的预测。',
+  {measures:['prg.total'],dimensions:['prg.geo'],filters:[version,orbito]},
+  'East 29,050，West 33,600，South 24,450，North 28,750。按月份分组得到 3 行，合计仍为 115,850。'],
+  ['实战','203502 版 Orbito 在 East 有多少 PRG？','没有分组维度时，所有满足条件的记录汇总为一行。','试一试：把 East 改成 North，再与上一个练习中的分组结果对照。',
+  {measures:['prg.total'],filters:[version,orbito,eq('prg.geo','East')]},
+  'East 为 29,050，North 为 28,750。每个地区有两个 Orbito 机型，每个机型有三个月的预测，共 6 行。']
+];
+let current = 0;
+let revision = 0;
+function selectLesson(index){
+  current = index;
+  const [,title,intro,task,query,hint] = lessons[index];
+  for(const [key,value] of Object.entries({title,intro,task,hint})) el(key).textContent = value;
+  el('answer').open = false;
+  el('editor').value = JSON.stringify(query,null,2);
+  Array.from(el('tabs').children).forEach((button,i)=>button.classList.toggle('active',i===index));
+  run();
+}
+async function request(path,query){
+  const response = await fetch('/cubejs-api/v1/'+path+'?query='+encodeURIComponent(JSON.stringify(query)));
+  const data = await response.json();
+  if(data.error) throw Error(data.error);
+  return data;
+}
+function showRows(rows){
+  if(!rows.length) return;
+  const table = document.createElement('table');
+  const keys = Object.keys(rows[0]);
+  const header = table.insertRow();
+  for(const key of keys) header.appendChild(document.createElement('th')).textContent = key;
+  for(const row of rows){
+    const tr = table.insertRow();
+    for(const key of keys){
+      const value = row[key];
+      tr.insertCell().textContent = value == null ? 'NULL' :
+        ['prg.total','prg.records'].includes(key) ? Number(value).toLocaleString('en-US') : value;
+    }
+  }
+  el('result').append(table);
+}
+async function run(){
+  const ticket = ++revision;
+  el('result').replaceChildren();
+  el('sql').textContent = '';
+  el('status').textContent = '查询中…';
+  try{
+    const query = JSON.parse(el('editor').value);
+    const [result,compiled] = await Promise.all([request('load',query),request('sql',query)]);
+    if(ticket !== revision) return;
+    showRows(result.data);
+    const [statement,params] = compiled.sql.sql;
+    el('sql').textContent = statement+'\n\n参数 '+JSON.stringify(params);
+    el('status').textContent = result.data.length+' 行';
+  }catch(error){
+    if(ticket === revision) el('status').textContent = error.message;
+  }
+}
+lessons.forEach(([name],index)=>{
+  const button = document.createElement('button');
+  button.textContent = (index+1)+'　'+name;
+  button.onclick = ()=>selectLesson(index);
+  el('tabs').append(button);
+});
+el('reset').onclick = ()=>selectLesson(current);
+el('run').onclick = run;
+el('editor').oninput = ()=>{revision++; el('status').textContent = '已修改，等待运行';};
+el('editor').onkeydown = e=>{if(e.key==='Enter' && (e.metaKey || e.ctrlKey)) run();};
+selectLesson(0);
+</script>
+</html>

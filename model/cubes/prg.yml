@@ -1,0 +1,27 @@
+cubes:
+  - name: prg
+    sql_table: prg
+    joins:
+      - name: product
+        sql: "{CUBE}.product_id = {product.id}"
+        relationship: many_to_one
+    measures:
+      - name: total
+        sql: volume
+        type: sum
+      - name: records
+        type: count
+    dimensions:
+      - name: id
+        sql: id
+        type: number
+        primary_key: true
+      - name: version
+        sql: version
+        type: number
+      - name: geo
+        sql: geo
+        type: string
+      - name: month
+        sql: month
+        type: string

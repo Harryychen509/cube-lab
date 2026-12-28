@@ -1,0 +1,14 @@
+cubes:
+  - name: product
+    sql_table: product
+    dimensions:
+      - name: id
+        sql: id
+        type: number
+        primary_key: true
+      - name: brand
+        sql: brand
+        type: string
+      - name: family
+        sql: family
+        type: string
