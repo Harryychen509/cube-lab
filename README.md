@@ -21,6 +21,18 @@ podman run --pull=never -d --rm --name cube-lab-demo -p 127.0.0.1:4107:4107 loca
 
 **校验下载**　可用 [SHA256SUMS.txt](https://github.com/Harryychen509/cube-lab/releases/latest/download/SHA256SUMS.txt) 核对压缩包。Windows PowerShell 执行 `Get-FileHash .\cube-lab-windows-x64.zip`，Linux 执行 `sha256sum cube-lab-linux-amd64.zip`。
 
+## 已安装 Windows 内网入口的用户 · CIDR 补丁
+
+[下载 CIDR 补丁](https://github.com/Harryychen509/cube-lab/releases/download/v1.0.0/cube-lab-cidr-patch.zip) · [查看补丁源码](lan/)
+
+此补丁用于已有的 4108 内网入口，需要该入口目录中已有 `start.cmd`、`node.exe`、`index.html` 和本地 `config.json`。只使用 4107 本机练习版时无需安装。
+
+1. 关闭 4108 入口，备份并替换入口目录中的 `gateway.js` 和 `firewall.ps1`。保留自己的 `config.json`。
+2. 在本地配置中填写获准访问的 IPv4 地址或 CIDR 网段，例如 `"allowedIPs": ["192.0.2.0/24", "198.51.100.8"]`。示例使用文档专用地址。空数组只允许本机。请将真实配置留在工作电脑上。
+3. 双击入口目录的 `start.cmd`，确认配置有效。如需更新入站规则，请在授权的管理员 PowerShell 中执行 `.\firewall.ps1`。规则适用于域和专用网络。用允许范围内的电脑打开 `http://主机IPv4:4108/` 验证。
+
+补丁 ZIP 的 SHA-256 为 `1c126863eeb00869052f7d316e6745aa6138a59e9271ad6896d0f9bd95f62fbb`。
+
 ## 从源码运行 · Windows 10/11 x64
 
 1. 点击 [下载 ZIP](https://github.com/Harryychen509/cube-lab/archive/refs/heads/main.zip)，选择“全部解压”。建议使用短的可写目录，如 `C:\Lab\cube-lab-main`。
