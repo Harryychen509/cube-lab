@@ -40,6 +40,6 @@ app.use((req, res, next) => {
   next();
 });
 app.get('/', (req, res) => res.sendFile(__dirname + '/index.html'));
-cube.initApp(app).then(() => app.listen(4107, '127.0.0.1', () => {
+cube.initApp(app).then(() => app.listen(4107, process.env.LAB_CONTAINER === '1' ? '0.0.0.0' : '127.0.0.1', () => {
   console.log('Cube Lab http://127.0.0.1:4107');
 }));
