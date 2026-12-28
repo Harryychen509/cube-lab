@@ -5,7 +5,7 @@
 1. 将内网入口 ZIP 解压到独立目录，双击这个目录的 start.cmd。使用源码时需要 Node.js 22，可将官方 Windows node.exe 放到此目录。
 2. 第一次运行时，对照 ipconfig 选择办公 WLAN 或以太网的编号，确认屏幕列出的网段是允许共享的范围。程序会在本地生成 config.json。已有同名文件时直接使用。升级时请将旧的 config.json 复制到新目录再启动。
 3. 先在本机用输出的网址测试。若需放行入站访问，在获准的管理员 PowerShell 中进入此目录运行 .\firewall.ps1。规则仅适用于域或专用网络、指定来源、当前主机 IP 和此目录的 node.exe。移除规则可运行 Remove-NetFirewallRule -Name CubeLab-Local-4108。
-4. 同事在浏览器打开程序显示的 http://主机IPv4:4108/ 。点击“版本”，确认能看到两行结果。Ctrl+C 停止入口。
+4. 在内网浏览器中打开程序显示的网址，格式为 `http://部署电脑的内网IPv4:4108/`。点击“版本”，确认能看到两行结果。Ctrl+C 停止入口。
 
 ## 配置
 
