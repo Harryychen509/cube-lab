@@ -1,0 +1,15 @@
+Cube Lab | 本地模拟数据库与 Cube Query 练习
+
+请先完整解压 ZIP。两种版本任选其一，均使用本机 4107 端口。
+Windows 10/11 x64
+  建议解压到 C:\Lab，双击 start-offline.cmd，等待浏览器打开。
+  运行时保持窗口打开。按 Ctrl+C 停止，下次再双击同一个文件。
+
+Linux x86_64 或 WSL2 Debian，需已安装并配置 Podman
+  在解压目录打开 Linux 终端，保留 tar.gz 压缩文件，运行 sh run-offline.sh
+  停止命令为 podman stop cube-lab-demo
+  下次运行 podman run --pull=never -d --rm --name cube-lab-demo -p 127.0.0.1:4107:4107 localhost/cube-lab:podman
+
+浏览器打开 http://127.0.0.1:4107/ ，点击“版本”，运行查询。
+模拟结果应为 203501 合计 316,400，203502 合计 358,500。
+下载和使用说明 https://github.com/Harryychen509/cube-lab
