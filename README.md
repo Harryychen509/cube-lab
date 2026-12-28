@@ -23,7 +23,21 @@
 - 端口被占用时，关闭旧的实验室进程后重试。若要重新安装依赖，关闭服务，删除项目内的 `node_modules` 再启动。
 - 电脑之间共享代码和模拟数据。浏览器里临时编辑的 JSON 请另行保存。
 
-## Podman 容器运行
+## Debian 或 WSL Debian 中的本地 Podman
+
+在 Debian 终端进入解压后的项目目录。首次运行先安装 Podman，已安装时可跳过前两行。
+
+```sh
+sudo apt update
+sudo apt install -y podman
+sh start-podman.sh
+```
+
+打开 http://127.0.0.1:4107/ 。执行 `podman logs cube-lab-demo` 查看日志，执行 `podman stop cube-lab-demo` 停止。运行前请释放 4107 端口。
+
+首次构建通过 CONTAINERS_REGISTRIES_CONF 加载项目内的 [registries.conf](registries.conf)，将逻辑名称 cube-lab.invalid/node 映射到 Amazon ECR Public。此名称只在构建中使用。若要改用 DaoCloud，将 location 改为 `"docker.m.daocloud.io/library/node"`。换源或更新代码后，先停止旧容器，再执行 `sh start-podman.sh --build`。npm 依赖和 GitHub 发布文件仍需单独联网下载。
+
+## Windows Podman Machine
 
 Windows 安装 [Podman CLI](https://podman.io/getting-started/installation) 后打开 PowerShell。使用 WSL 2 时需先在 Windows 启用它。执行 `podman machine list`，没有机器时执行 `podman machine init`，机器已停止时执行 `podman machine start`。用 `podman info` 验证连接。
 

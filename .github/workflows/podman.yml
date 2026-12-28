@@ -12,8 +12,7 @@ jobs:
           persist-credentials: false
       - name: Build and verify the published port and sample query
         run: |
-          podman build -t localhost/cube-lab:demo -f Containerfile .
-          podman run -d --rm --name cube-lab-demo -p 127.0.0.1:4107:4107 localhost/cube-lab:demo
+          sh start-podman.sh --build
           trap 'podman logs cube-lab-demo; podman stop cube-lab-demo' EXIT
           curl -fsS --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:4107/ -o /dev/null
           podman exec cube-lab-demo node launch.js --test
