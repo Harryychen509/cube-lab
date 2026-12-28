@@ -2,7 +2,26 @@
 
 用 Cube Core、SQLite 和 144 条可复现的模拟预测记录练习 Cube Query。页面可编辑 JSON、运行查询、查看生成的 SQL 和参数。仓库包含两张表、两个 YAML 模型、五个内置示例和启动脚本。
 
-## Windows 10/11 x64
+## 直接下载运行
+
+[公开发行版](https://github.com/Harryychen509/cube-lab/releases/latest) 提供两个独立的离线包，任选一个。无需登录 GitHub 或安装 Node.js。请从下表下载，仓库顶部 **Code → Download ZIP** 提供的是开发用源码。
+
+| 电脑环境 | 下载 | 解压后启动 |
+| --- | --- | --- |
+| Windows 10/11 x64 | [Windows 离线版](https://github.com/Harryychen509/cube-lab/releases/latest/download/cube-lab-windows-x64.zip) | 建议全部解压到 `C:\Lab`，双击 `start-offline.cmd`，保持窗口打开。无需 WSL 或 Podman。 |
+| Linux x86_64 或 WSL2 Debian，已安装 Podman | [Podman 离线版](https://github.com/Harryychen509/cube-lab/releases/latest/download/cube-lab-linux-amd64.zip) | 只解压外层 ZIP，进入含有 `run-offline.sh` 的目录后运行 `sh run-offline.sh`。 |
+
+**首次验证**　打开 [本地实验室](http://127.0.0.1:4107/)，点击“版本”并运行查询。模拟版本 203501 和 203502 应分别返回 316,400 和 358,500。每个版本有 72 行记录。若页面打不开，请确认端口 4107 空闲，并查看启动窗口的提示。
+
+**停止和重启**　Windows 版在命令窗口按 Ctrl+C 停止，下次双击启动。Podman 版执行 `podman stop cube-lab-demo` 停止。再次运行可直接使用已导入的镜像。
+
+```sh
+podman run --pull=never -d --rm --name cube-lab-demo -p 127.0.0.1:4107:4107 localhost/cube-lab:podman
+```
+
+**校验下载**　可用 [SHA256SUMS.txt](https://github.com/Harryychen509/cube-lab/releases/latest/download/SHA256SUMS.txt) 核对压缩包。Windows PowerShell 执行 `Get-FileHash .\cube-lab-windows-x64.zip`，Linux 执行 `sha256sum cube-lab-linux-amd64.zip`。
+
+## 从源码运行 · Windows 10/11 x64
 
 1. 点击 [下载 ZIP](https://github.com/Harryychen509/cube-lab/archive/refs/heads/main.zip)，选择“全部解压”。建议使用短的可写目录，如 `C:\Lab\cube-lab-main`。
 2. 双击 **start.cmd**。首次启动使用 Windows 自带的 curl、PowerShell 和 tar，下载并核验 Node.js 22.24.0 x64，随后用 npm ci 安装锁定的依赖。需要能访问 nodejs.org、registry.npmjs.org、GitHub 及其发布文件下载域名。安装位于项目内，无需管理员权限、Git、Docker 或 Python。
@@ -15,7 +34,7 @@
 - [prg.yml](model/cubes/prg.yml) 定义数量、记录数、版本、地区、月份和多对一关联。[product.yml](model/cubes/product.yml) 定义品牌、机型。
 - [demo.sqlite](demo.sqlite) 已包含模拟数据。可选的 `python3 seed.py` 会重建两张表并覆盖其中的数据，运行前请备份自行修改过的数据。
 - [server.js](server.js) 仅在本机 127.0.0.1:4107 提供教学接口，使用 JS 查询规划器和 SQLite 数值转换处理指标筛选。启动自检在 [launch.js](launch.js)。
-- 在 macOS 的原始项目中双击“启动实验室.command”。在全新克隆的 macOS 项目中，使用 Node.js 22，先执行 `npm ci`，再执行 `node server.js`，打开上述本地地址。
+- 在 macOS 源码目录中，使用 Node.js 22，先执行 `npm ci`，再执行 `node server.js`，打开上述本地地址。
 
 ## 常见问题
 
