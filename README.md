@@ -23,11 +23,11 @@ podman run --pull=never -d --rm --name cube-lab-demo -p 127.0.0.1:4107:4107 loca
 
 ## 在公司内网共享 · Windows x64 入口
 
-[下载完整内网入口 ZIP](https://github.com/Harryychen509/cube-lab/releases/download/v1.0.0/cube-lab-lan-windows-x64.zip) · [详细配置与模型接入](lan/README.md)
+[下载完整内网入口 ZIP](https://github.com/Harryychen509/cube-lab/releases/latest/download/cube-lab-lan-windows-x64.zip) · [详细配置与模型接入](lan/README.md)
 
 只需在提供服务的工作电脑上部署。先启动上面的任一 4107 练习服务，再把内网入口 ZIP 解压到独立目录。双击入口目录的 `start.cmd`，按提示选择办公网卡，生成本机 `config.json`。已有配置时直接读取。只有来源在允许列表中的设备能通过主机 IP 和端口 4108 访问。防火墙还需允许访问，按详细说明配置。
 
-在部署电脑打开 4108 页面，点击「AI 模型配置」可保存模型地址和模型 ID，立即生效。入口支持单个 IPv4 和 CIDR 网段。默认允许所选网卡的本地网段，跨办公区或 VPN 请按实际授权范围补充。入口 ZIP 的 SHA-256 为 `0cbf1b567bec8ed7d38e815c4cb739107836dfbb49bbeadbcb8f63bb50d795e9`。
+在部署电脑打开 4108 页面，点击「AI 模型配置」可保存模型地址和模型 ID，立即生效。入口支持单个 IPv4 和 CIDR 网段。默认允许所选网卡的本地网段，跨办公区或 VPN 请按实际授权范围补充。入口 ZIP 的 SHA-256 见对应发行版的 SHA256SUMS.txt。
 
 ## 从源码运行 · Windows 10/11 x64
 

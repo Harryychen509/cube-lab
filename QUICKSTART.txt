@@ -1,4 +1,6 @@
-Cube Lab | 本地模拟数据库与 Cube Query 练习
+Cube Lab v1.1.0 · 自由查询与网页 AI 模型配置
+
+已有 4107 服务时，只需更新内网入口。停止入口后，用新版内网包中的 index.html 和 gateway.js 替换旧文件，保留 config.json，重新运行 start.cmd。
 
 请先完整解压 ZIP。两种版本任选其一，均使用本机 4107 端口。
 Windows 10/11 x64
@@ -10,6 +12,10 @@ Linux x86_64 或 WSL2 Debian，需已安装并配置 Podman
   停止命令为 podman stop cube-lab-demo
   下次运行 podman run --pull=never -d --rm --name cube-lab-demo -p 127.0.0.1:4107:4107 localhost/cube-lab:podman
 
-浏览器打开 http://127.0.0.1:4107/ ，点击“版本”，运行查询。
-模拟结果应为 203501 合计 316,400，203502 合计 358,500。
-下载和使用说明 https://github.com/Harryychen509/cube-lab
+**Windows 内网入口**
+
+保持 4107 服务运行。将 cube-lab-lan-windows-x64.zip 解压到独立目录，双击 start.cmd，首次启动时选择办公网卡并确认允许访问的网段。
+
+使用启动窗口显示的内网地址（端口 4108）访问。第六步支持自由查询。在部署电脑点击「AI 模型配置」即可设置 OpenAI 兼容接口，保存后立即生效。请将 config.json 留在本机。
+
+[下载和使用说明](https://github.com/Harryychen509/cube-lab)
