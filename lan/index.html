@@ -29,6 +29,13 @@ details{margin:16px 0}
 small,#status{color:#506976;font-size:14px}
 #task{border-left:4px solid #d98739;padding-left:12px}
 @media(max-width:800px){.grid{grid-template-columns:1fr}main{padding:16px}}
+#settings{margin:16px 0 0;background:#f3f8f7;border-radius:10px;padding:16px}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:14px}
+.fields label{font-size:14px;font-weight:600}
+.fields input{box-sizing:border-box;width:100%;font:15px system-ui;border:1px solid #bdcfce;border-radius:7px;margin:4px 0;padding:10px}
+#settings .row{margin-top:12px}
+#settings button[type=submit]{background:#10685f;color:white}
+#settingsStatus{overflow-wrap:anywhere}
 </style>
 <main>
 <header><span>Cube Lab　/　PRG 查询实验室</span><small>本地模拟数据 · SQLite × Cube Core</small></header>
@@ -48,7 +55,19 @@ joins:
     relationship: many_to_one</pre>
 <p>可用指标为 prg.total、prg.records。可用维度为 prg.version、prg.geo、prg.month、product.brand、product.family。</p></details>
 <section>
-<h2>AI 生成 Cube Query</h2>
+<div class="row"><h2>AI 生成 Cube Query</h2>
+<button id="configure" hidden aria-expanded="false" aria-controls="settings">AI 模型配置</button></div>
+<form id="settings" hidden autocomplete="off">
+<div class="fields">
+<label>接口地址 · Base URL<input id="base" type="url" placeholder="https://example.com/v1" required maxlength="2048"></label>
+<label>模型名称 · Model ID<input id="model" placeholder="填写服务提供的模型 ID" required maxlength="256"></label>
+<label>密钥 · API Key（可选）<input id="key" type="password" autocomplete="new-password" maxlength="4096"></label>
+</div>
+<label id="removeKey" hidden><input id="clearKey" type="checkbox"> 清除已保存的密钥</label>
+<p><small>使用 OpenAI 兼容接口。设置对所有访问者生效。填写的密钥会以明文保存在部署电脑的 config.json 中，建议使用 LAB_API_KEY 环境变量。</small></p>
+<div class="row"><small role="status" id="settingsStatus"></small>
+<div><button type="button" id="cancel">取消</button> <button type="submit" id="save">保存并应用</button></div></div>
+</form>
 <p>只输入练习问题。问题和模拟表结构会发送到配置的模型。</p>
 <div class="row"><input id="question" maxlength="1000" placeholder="203502 版各品牌 PRG 从高到低排序" style="font:inherit;flex:1;min-width:180px;padding:8px">
 <button id="ask">生成查询</button></div>
@@ -164,6 +183,49 @@ el('reset').onclick = ()=>{
 el('run').onclick = run;
 el('editor').oninput = ()=>{revision++; el('status').textContent = '已修改，等待运行';};
 el('editor').onkeydown = e=>{if(e.key==='Enter' && (e.metaKey || e.ctrlKey)) run();};
+let saved;
+function toggleSettings(open) {
+  el('settings').hidden = !open;
+  el('configure').setAttribute('aria-expanded',String(open));
+  el('base').value = saved.baseURL;
+  el('model').value = saved.model;
+  el('key').value = '';
+  el('clearKey').checked = false;
+  el('removeKey').hidden = saved.keySource !== 'file';
+  el('key').disabled = saved.keySource === 'env';
+  el('key').placeholder = {env:'使用环境变量',file:'已保存，留空保留',none:'无需密钥可留空'}[saved.keySource];
+  el('settingsStatus').textContent = '';
+  if(open) el('base').focus();
+}
+fetch('/model-settings').then(async response=>{
+  if(!response.ok) return;
+  saved = await response.json();
+  el('configure').hidden = false;
+}).catch(()=>{});
+el('configure').onclick = ()=>toggleSettings(el('settings').hidden);
+el('cancel').onclick = ()=>toggleSettings(false);
+el('clearKey').onchange = ()=>{
+  el('key').disabled = el('clearKey').checked;
+  el('key').value = '';
+};
+el('settings').onsubmit = async event=>{
+  event.preventDefault();
+  const fields = [...el('settings').elements,el('configure')].filter(field=>!field.disabled);
+  fields.forEach(field=>field.disabled=true);
+  const status = el('settingsStatus');
+  status.textContent = '保存中…';
+  try {
+    const response = await fetch('/model-settings',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({baseURL:el('base').value,model:el('model').value,
+        apiKey:el('key').value,clearKey:el('clearKey').checked})});
+    const result = await response.json();
+    if(!response.ok) { status.textContent = result.error; return; }
+    saved = result;
+    toggleSettings(false);
+    el('feedback').textContent = '配置已生效。输入练习问题，点击「生成查询」测试连接。';
+  } catch { status.textContent = '保存未确认，请刷新后检查配置。'; }
+  finally { fields.forEach(field=>field.disabled=false); }
+};
 el('ask').onclick = async ()=>{
   const feedback = el('feedback');
   const ticket = revision;

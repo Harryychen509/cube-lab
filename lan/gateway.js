@@ -37,15 +37,63 @@ const prompt = [
   'Example filter: {"member":"prg.version","operator":"equals","values":["203502"]}. Use filters array. Use order object and numeric limit if requested.',
   'For unsupported requests return {"error":"unsupported"}.'
 ].join('\n');
-const key = process.env.LAB_API_KEY || config.apiKey;
-let endpoint;
-if (config.baseURL && config.model) {
-  endpoint = new URL(config.baseURL);
-  if (!['http:', 'https:'].includes(endpoint.protocol) || endpoint.username || endpoint.password || endpoint.search || endpoint.hash)
+function modelURL(base) {
+  const url = new URL(base);
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash)
     throw Error('Invalid model base URL');
-  endpoint.pathname = endpoint.pathname.replace(/\/+$/, '');
-  if (!endpoint.pathname.endsWith('/chat/completions'))
-    endpoint.pathname = endpoint.pathname.replace(/\/$/,'') + '/chat/completions';
+  url.pathname = url.pathname.replace(/\/+$/, '');
+  if (!url.pathname.endsWith('/chat/completions')) url.pathname += '/chat/completions';
+  return url;
+}
+let endpoint = config.baseURL && config.model ? modelURL(config.baseURL) : null;
+const envKey = process.env.LAB_API_KEY;
+function settings() {
+  return {baseURL:config.baseURL || '',model:config.model || '',
+    keySource:envKey ? 'env' : config.apiKey ? 'file' : 'none'};
+}
+async function configure(req,res) {
+  if (req.socket.remoteAddress !== ip) return json(res,403,{error:'仅部署电脑可配置模型。'});
+  if (req.method === 'GET') return json(res,200,settings());
+  if (req.method !== 'POST' || req.headers.origin !== origin || req.headers['content-type'] !== 'application/json')
+    return json(res,403,{error:'请从本机页面保存。'});
+  let data;
+  try {
+    let raw = '';
+    req.setEncoding('utf8');
+    for await (const part of req) {
+      raw += part;
+      if (raw.length > 8192) return json(res,413,{error:'配置过长。'});
+    }
+    data = JSON.parse(raw);
+  } catch { return json(res,400,{error:'无法读取配置。'}); }
+  if (![data?.baseURL,data?.model,data?.apiKey].every(v=>typeof v==='string'))
+    return json(res,400,{error:'配置格式错误。'});
+  const baseURL = data.baseURL.trim(), model = data.model.trim();
+  if (!model || !baseURL || /\s/.test(baseURL) || !/^https?:\/\//i.test(baseURL))
+    return json(res,400,{error:'请填写完整的 HTTP 或 HTTPS 地址及模型 ID。'});
+  let next;
+  try { next = modelURL(baseURL); }
+  catch { return json(res,400,{error:'请检查地址，不要包含用户名、密码或查询参数。'}); }
+  const apiKey = data.clearKey === true ? '' : data.apiKey.trim() || config.apiKey || '';
+  if (envKey && (data.apiKey || data.clearKey || (endpoint && next.href !== endpoint.href)))
+    return json(res,400,{error:'使用环境变量密钥时，请在本地配置文件中修改接口地址后重启。'});
+  if (!envKey && apiKey && !data.apiKey.trim() && next.href !== endpoint?.href)
+    return json(res,400,{error:'更改接口地址时，请重新填写密钥或勾选清除密钥。'});
+  if ((envKey || apiKey) && next.protocol !== 'https:')
+    return json(res,400,{error:'使用 API Key 时请填写 HTTPS 地址。'});
+  if (apiKey && !/^[!-~]+$/.test(apiKey)) return json(res,400,{error:'密钥含有无效字符。'});
+  const updated = {...config, baseURL, model, apiKey};
+  const tmp = 'config.json.' + require('node:crypto').randomUUID() + '.tmp';
+  try {
+    fs.writeFileSync(tmp,JSON.stringify(updated,null,2)+'\n',{flag:'wx',mode:0o600});
+    fs.renameSync(tmp,'config.json');
+  } catch {
+    try { fs.unlinkSync(tmp); } catch {}
+    return json(res,500,{error:'保存失败，请检查入口目录的写入权限。'});
+  }
+  Object.assign(config,updated);
+  endpoint = next;
+  return json(res,200,settings());
 }
 function json(res, status, obj) {
   res.writeHead(status, {'Content-Type':'application/json; charset=utf-8'});
@@ -53,7 +101,7 @@ function json(res, status, obj) {
 }
 let busy = false;
 async function generate(req,res) {
-  if (!endpoint) return json(res,503,{error:'请在工作电脑配置 baseURL 和 model 后重启入口。'});
+  if (!endpoint) return json(res,503,{error:'请在部署电脑的网页上打开「AI 模型配置」并保存设置。'});
   if (busy) return json(res,429,{error:'模型正在处理另一个问题，请稍后再试。'});
   busy = true;
   try {
@@ -67,6 +115,7 @@ async function generate(req,res) {
     if (typeof question !== 'string' || !question.trim() || question.length > 1000)
       return json(res,400,{error:'请输入 1 至 1000 字的问题。'});
     const headers = {'Content-Type':'application/json'};
+    const key = envKey || config.apiKey;
     if (key) headers.Authorization = 'Bearer ' + key;
     const response = await fetch(endpoint, {
       method:'POST', headers, redirect:'error', signal:AbortSignal.timeout(60000),
@@ -93,6 +142,7 @@ const server = http.createServer(async (req,res)=>{
   if (!allowed.check(req.socket.remoteAddress) || 'http://'+req.headers.host !== origin ||
       (req.headers.origin && req.headers.origin !== origin))
     return json(res,403,{error:'访问受限'});
+  if (req.url === '/model-settings') return configure(req,res);
   if (req.method === 'POST' && req.url === '/ask' && req.headers.origin === origin &&
       req.headers['content-type'] === 'application/json') return generate(req,res);
   if (req.method !== 'GET') return json(res,405,{error:'Method not allowed'});
