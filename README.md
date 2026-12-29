@@ -1,4 +1,8 @@
-# Cube Lab · PRG 查询实验室
+# Cube Lab v1.1.0 · PRG 查询实验室
+
+**内网访问地址**　[http://10.119.167.238:4108/](http://10.119.167.238:4108/)
+
+已获准访问的内网设备可以直接打开网页，无需安装。若工作电脑的 IP 发生变化，请以启动窗口显示的地址为准。
 
 用 Cube Core、SQLite 和 144 条可复现的模拟预测记录练习 Cube Query。页面可编辑 JSON、运行查询、查看生成的 SQL 和参数。仓库包含两张表、两个 YAML 模型、五个内置示例、第六步「自由查询」和启动脚本。
 
@@ -11,7 +15,7 @@
 | Windows 10/11 x64 | [Windows 离线版](https://github.com/Harryychen509/cube-lab/releases/latest/download/cube-lab-windows-x64.zip) | 建议全部解压到 `C:\Lab`，双击 `start-offline.cmd`，保持窗口打开。无需 WSL 或 Podman。 |
 | Linux x86_64 或 WSL2 Debian，已安装 Podman | [Podman 离线版](https://github.com/Harryychen509/cube-lab/releases/latest/download/cube-lab-linux-amd64.zip) | 只解压外层 ZIP，进入含有 `run-offline.sh` 的目录后运行 `sh run-offline.sh`。 |
 
-**首次验证**　打开 [本地实验室](http://127.0.0.1:4107/)，点击“版本”并运行查询。模拟版本 203501 和 203502 应分别返回 316,400 和 358,500。每个版本有 72 行记录。若页面打不开，请确认端口 4107 空闲，并查看启动窗口的提示。
+**首次验证**　打开 [本地实验室](http://127.0.0.1:4107/)，点击“版本”并运行查询。确认页面显示查询结果和生成的 SQL。若页面打不开，请确认端口 4107 空闲，并查看启动窗口的提示。
 
 **停止和重启**　Windows 版在命令窗口按 Ctrl+C 停止，下次双击启动。Podman 版执行 `podman stop cube-lab-demo` 停止。再次运行可直接使用已导入的镜像。
 
@@ -35,7 +39,7 @@ podman run --pull=never -d --rm --name cube-lab-demo -p 127.0.0.1:4107:4107 loca
 2. 双击 **start.cmd**。首次启动使用 Windows 自带的 curl、PowerShell 和 tar，下载并核验 Node.js 22.24.0 x64，随后用 npm ci 安装锁定的依赖。需要能访问 nodejs.org、registry.npmjs.org、GitHub 及其发布文件下载域名。安装位于项目内，无需管理员权限、Git、Docker 或 Python。
 3. 看到 `Cube Query OK` 后浏览器会打开 [实验室](http://127.0.0.1:4107/)。运行时保持首次启动的命令窗口打开，按 Ctrl+C 停止。以后双击同一个文件即可再次使用。
 
-在解压目录的命令提示符执行 `start.cmd --test` 可以只做安装和自检。测试会验证 203502 版本按品牌和地区分组后大于 25000 的六行数据，其中 Orbito East 为 29050。已有实验室运行时会复用该服务。切换项目版本前请先停止旧服务。
+在解压目录的命令提示符执行 `start.cmd --test` 可以只做安装和自检。自检会验证按品牌和地区分组的查询。已有实验室运行时会复用该服务。切换项目版本前请先停止旧服务。
 
 ## 练习入口
 
