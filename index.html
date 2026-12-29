@@ -52,7 +52,7 @@ joins:
 <div class="grid">
 <section><div class="row"><h2>Cube Query · JSON</h2><button id="reset">恢复示例</button><button id="run">运行查询 ↵</button></div>
 <textarea id="editor" spellcheck="false" aria-label="Cube Query"></textarea>
-<small>按 ⌘ + Enter 运行。切换练习会载入对应示例。</small></section>
+<small>按 Ctrl 或 ⌘ + Enter 运行。切换步骤时保留自由查询草稿。</small></section>
 <section><div class="row"><h2>查询结果</h2><span id="status" role="status"></span></div>
 <div id="result"></div><h2>Cube 生成的 SQL</h2><pre id="sql"></pre>
 <small>SQL 中的 ? 按顺序对应下方参数。表格数字已加千位分隔符。</small></section>
@@ -79,18 +79,31 @@ const lessons = [
   'East 29,050，West 33,600，South 24,450，North 28,750。按月份分组得到 3 行，合计仍为 115,850。'],
   ['实战','203502 版 Orbito 在 East 有多少 PRG？','没有分组维度时，所有满足条件的记录汇总为一行。','试一试：把 East 改成 North，再与上一个练习中的分组结果对照。',
   {measures:['prg.total'],filters:[version,orbito,eq('prg.geo','East')]},
-  'East 为 29,050，North 为 28,750。每个地区有两个 Orbito 机型，每个机型有三个月的预测，共 6 行。']
+  'East 为 29,050，North 为 28,750。每个地区有两个 Orbito 机型，每个机型有三个月的预测，共 6 行。'],
+  ['自由查询','自由查询','编写自己的 Cube Query，点击「运行查询」查看结果和 SQL。','指标可选 prg.total、prg.records。维度可选 prg.version、prg.geo、prg.month、product.brand、product.family。',
+  {measures:['prg.total'],dimensions:['prg.version'],filters:[]},'']
 ];
+const freeIndex = lessons.length - 1;
+let draft;
 let current = 0;
 let revision = 0;
 function selectLesson(index){
+  if(current === freeIndex) draft = el('editor').value;
   current = index;
+  const free = index === freeIndex;
+  el('answer').hidden = free;
+  el('reset').textContent = free ? '恢复模板' : '恢复示例';
   const [,title,intro,task,query,hint] = lessons[index];
   for(const [key,value] of Object.entries({title,intro,task,hint})) el(key).textContent = value;
   el('answer').open = false;
-  el('editor').value = JSON.stringify(query,null,2);
+  el('editor').value = free && draft !== undefined ? draft : JSON.stringify(query,null,2);
   Array.from(el('tabs').children).forEach((button,i)=>button.classList.toggle('active',i===index));
-  run();
+  if(free){
+    revision++;
+    el('result').replaceChildren();
+    el('sql').textContent = '';
+    el('status').textContent = '等待运行';
+  } else run();
 }
 async function request(path,query){
   const response = await fetch('/cubejs-api/v1/'+path+'?query='+encodeURIComponent(JSON.stringify(query)));
@@ -137,7 +150,10 @@ lessons.forEach(([name],index)=>{
   button.onclick = ()=>selectLesson(index);
   el('tabs').append(button);
 });
-el('reset').onclick = ()=>selectLesson(current);
+el('reset').onclick = ()=>{
+  if(current === freeIndex) el('editor').value = JSON.stringify(lessons[freeIndex][4],null,2);
+  selectLesson(current);
+};
 el('run').onclick = run;
 el('editor').oninput = ()=>{revision++; el('status').textContent = '已修改，等待运行';};
 el('editor').onkeydown = e=>{if(e.key==='Enter' && (e.metaKey || e.ctrlKey)) run();};
