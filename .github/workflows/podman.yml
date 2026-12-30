@@ -51,7 +51,7 @@ jobs:
           $runtime = '.runtime/node-v22.24.0-win-x64'
           Copy-Item "$runtime/node.exe" .
           Copy-Item "$runtime/LICENSE" NODE-LICENSE.txt
-          7z a -mx=1 cube-lab-windows-x64.zip node.exe NODE-LICENSE.txt node_modules model package.json demo.sqlite index.html launch.js server.js start-offline.cmd QUICKSTART.txt
+          7z a -mx=1 cube-lab-windows-x64.zip node.exe NODE-LICENSE.txt node_modules model package.json demo.sqlite index.html database.html launch.js server.js start-offline.cmd QUICKSTART.txt
           if ($LASTEXITCODE -ne 0) { throw 'Packaging failed' }
           7z x cube-lab-windows-x64.zip "-o$env:RUNNER_TEMP/Lab Test"
           if ($LASTEXITCODE -ne 0) { throw 'Extraction failed' }
@@ -89,7 +89,8 @@ jobs:
           unzip -p cube-lab-windows-x64.zip NODE-LICENSE.txt > lan/LICENSE
           node --check lan/gateway.js
           node --check lan/start.js
-          zip -1 -j cube-lab-lan-windows-x64.zip lan/{node.exe,LICENSE,start.cmd,start.js,gateway.js,index.html,config.example.json,firewall.ps1,README.md}
+          node --check lan/planner.js
+          zip -1 -j cube-lab-lan-windows-x64.zip lan/{node.exe,LICENSE,start.cmd,start.js,gateway.js,planner.js,index.html,config.example.json,firewall.ps1,README.md} database.html
           unzip -t cube-lab-lan-windows-x64.zip
           sha256sum cube-lab-*.zip > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "Cube Lab $GITHUB_REF_NAME" --notes-file QUICKSTART.txt cube-lab-*.zip SHA256SUMS.txt

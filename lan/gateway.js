@@ -28,15 +28,9 @@ for (const entry of config.allowedIPs) {
 const origin = 'http://' + ip + ':4108';
 const backend = 'http://127.0.0.1:4107';
 const page = fs.readFileSync('index.html');
-const routes = new Set(['/cubejs-api/v1/load','/cubejs-api/v1/sql','/cubejs-api/v1/meta']);
-const prompt = [
-  'Generate only a valid Cube REST query JSON object, no SQL or explanation.',
-  'Use measures ["prg.total"] for volume or ["prg.records"] for record count.',
-  'Dimensions: product.brand (Orbito,Lunexa,Fablo,Piko), product.family, prg.geo (East,West,North,South), prg.version (203501,203502), prg.month (2035-01 through 2035-03).',
-  'Default to latest version 203502 unless comparing versions or explicitly requested otherwise.',
-  'Example filter: {"member":"prg.version","operator":"equals","values":["203502"]}. Use filters array. Use order object and numeric limit if requested.',
-  'For unsupported requests return {"error":"unsupported"}.'
-].join('\n');
+const routes = new Set(['/api/lab-data','/cubejs-api/v1/load','/cubejs-api/v1/sql','/cubejs-api/v1/meta']);
+const planner = require('./planner');
+const prompt = planner.prompts.join('\n');
 function modelURL(base) {
   const url = new URL(base);
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash)
@@ -126,9 +120,12 @@ async function generate(req,res) {
     if (!response.ok) return json(res,502,{error:'模型接口返回 HTTP ' + response.status});
     const content = (await response.json()).choices[0].message.content;
     const query = JSON.parse(content.trim().replace(/^```(?:json)?/i,'').replace(/```$/,''));
-    if (!Array.isArray(query?.measures) || !query.measures.length ||
-        !query.measures.every(m=>['prg.total','prg.records'].includes(m)))
-      return json(res,422,{error:'模型未返回支持的指标，请换个问题。'});
+    if(typeof query?.error==='string')return json(res,422,{error:query.error.slice(0,250)});
+    try {
+      planner.compile(query);
+      if (/占比|份额|占.*比例/.test(question) && query.operation!=='share')throw Error('模型遗漏占比，请明确分子和分母。');
+      if (/增减|增长率|变化量|CTC/i.test(question) && query.operation!=='compare')throw Error('请明确目标版和基准版。');
+    } catch(err){return json(res,422,{error:err.message});}
     return json(res,200,{query});
   } catch {
     return json(res,502,{error:'请检查模型地址、连接和返回的 JSON 格式。'});
@@ -146,6 +143,14 @@ const server = http.createServer(async (req,res)=>{
   if (req.method === 'POST' && req.url === '/ask' && req.headers.origin === origin &&
       req.headers['content-type'] === 'application/json') return generate(req,res);
   if (req.method !== 'GET') return json(res,405,{error:'Method not allowed'});
+  if (req.url === '/planner.js') {
+    res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'});
+    return res.end(fs.readFileSync('planner.js'));
+  }
+  if (req.url === '/database') {
+    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
+    return res.end(fs.readFileSync(fs.existsSync('database.html') ? 'database.html' : '../database.html'));
+  }
   if (req.url === '/') {
     res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
     return res.end(page);

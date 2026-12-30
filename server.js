@@ -34,12 +34,28 @@ app.use((req, res, next) => {
       (req.headers.origin && req.headers.origin !== 'http://127.0.0.1:4107')) {
     return res.sendStatus(403);
   }
-  if (req.method !== 'GET' || !['/', '/cubejs-api/v1/load', '/cubejs-api/v1/sql', '/cubejs-api/v1/meta'].includes(req.path)) {
+  if (req.method !== 'GET' || !['/', '/database', '/api/lab-data', '/cubejs-api/v1/load', '/cubejs-api/v1/sql', '/cubejs-api/v1/meta'].includes(req.path)) {
     return res.sendStatus(404);
   }
   next();
 });
 app.get('/', (req, res) => res.sendFile(__dirname + '/index.html'));
+app.get('/database', (req,res)=>res.sendFile(__dirname + '/database.html'));
+app.get('/api/lab-data', (req,res)=>{
+  res.set('Cache-Control','no-store');
+  const sqlite = require('sqlite3');
+  const db = new sqlite.Database(process.env.CUBEJS_DB_NAME,sqlite.OPEN_READONLY,err=>{
+    if(err) return res.status(503).json({error:'无法打开模拟数据库'});
+    db.all('SELECT id,brand,family FROM product ORDER BY id', (err,products)=>{
+      if(err){ db.close(); return res.status(503).json({error:'无法读取产品目录'}); }
+      db.all('SELECT id,product_id,version,geo,month,volume FROM prg ORDER BY id',(err,records)=>{
+        db.close();
+        if(err) return res.status(503).json({error:'无法读取预测明细'});
+        res.json({products,records});
+      });
+    });
+  });
+});
 cube.initApp(app).then(() => app.listen(4107, process.env.LAB_CONTAINER === '1' ? '0.0.0.0' : '127.0.0.1', () => {
   console.log('Cube Lab http://127.0.0.1:4107');
 }));

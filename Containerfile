@@ -4,7 +4,7 @@ FROM ${NODE_REPOSITORY}@sha256:797b650165d4bcb42a5b09cf1322cd75269a46d9aa4c7dcfa
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund && node -e "require('sqlite3')" && npm cache clean --force
-COPY server.js launch.js index.html demo.sqlite ./
+COPY server.js launch.js index.html database.html demo.sqlite ./
 COPY model/cubes/*.yml ./model/cubes/
 ENV LAB_CONTAINER=1
 USER node

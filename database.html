@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>数据库浏览 · Cube Lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f7;color:#192f3c;font:14px/1.55 system-ui;font-variant-numeric:tabular-nums}
+main,header>div{width:min(1160px,94%);margin:auto}header{background:#fff;border-bottom:1px solid #dae5e6}header>div{height:66px}
+.row,nav{display:flex;align-items:center;flex-wrap:wrap;gap:12px}.between{justify-content:space-between}
+strong,a{color:#10685f;text-decoration:none}strong{font-size:18px}svg{vertical-align:middle;margin-right:9px}
+h1{font-size:27px;letter-spacing:.02em;margin:0}h2{font-size:16px;margin:0}small,label,.muted{font-size:13px;color:#59717b}
+.top{margin:26px 0 18px}button,select,input{font:inherit;color:inherit;border:1px solid #cedddd;background:white;border-radius:7px;padding:8px 13px;max-width:100%}
+button,select{cursor:pointer}button:hover,a:hover{color:#087d70;background:#eaf5f2}button:disabled{opacity:.45;cursor:default}
+nav{gap:24px;border-bottom:1px solid #d1dfe3;margin-bottom:18px}
+nav button{background:none;border:0;font-weight:600;color:#526973;padding:10px 2px;border-radius:0;border-bottom:3px solid transparent}
+nav [aria-pressed=true]{color:#10685f;border-color:#10685f}
+section{background:white;border:1px solid #d9e4e7;border-radius:12px;overflow:hidden;margin-bottom:16px}
+.pad{padding:16px 20px}.filters label{flex:1;min-width:116px}.filters select{display:block;width:100%;margin-top:5px;color:#19333d;font-size:14px}
+.filters{align-items:end}.filters input{width:172px}.grid{display:grid;grid-template-columns:1fr 1.3fr 1.3fr}
+.grid>div{padding:20px 22px;min-width:0}.grid>div+div{border-left:1px solid #e0eaed}
+.total{background:#115e57;color:white;display:flex;flex-direction:column;justify-content:center}.total b{font-size:32px;margin:8px 0}.total small{color:#ccebe6}
+.bar{display:grid;grid-template-columns:minmax(68px,auto) 1fr 68px;align-items:center;gap:9px;margin-top:9px;font-size:13px}
+.bar i{display:block;background:#edf3f3;border-radius:3px}.bar em{display:block;height:10px;background:#198678;border-radius:3px}.bar b{text-align:right;font-weight:550}
+#regions em{background:#457da9}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{text-align:left;padding:10px 18px;border-bottom:1px solid #e7eef0}
+th{background:#edf4f4;font-weight:600;color:#365963}th button{border:0;background:none;padding:0;font-weight:inherit}tr:hover td{background:#f4faf9}
+.num{text-align:right}.link{color:#0d6a60;background:#ebf6f3;border:0;padding:3px 10px;font-size:13px}
+footer{padding:0 0 24px;color:#617987}code{color:#14685f;font:13px Menlo,monospace}#err{color:#ab381d}
+[hidden]{display:none!important}@media(max-width:800px){.grid{grid-template-columns:1fr}.grid>div+div{border-top:1px solid #e0eaed}.filters input{width:100%}.pad{padding:14px}nav{gap:14px}.top{margin-top:18px}}
+</style>
+<header><div class="row between"><strong><svg width="28" height="30" viewBox="0 0 28 30" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2 26 9v13l-12 6L2 22V9zM2 9l12 7 12-7M14 16v12"/></svg>Cube Lab</strong><a href="/">← 返回查询实验室</a></div></header>
+<main>
+<div class="row between top"><div><h1>数据库浏览</h1><small id="summary">正在读取 SQLite…</small></div>
+<div class="row"><small id="time"></small><button id="refresh">↻ 刷新数据</button></div></div>
+<p id="err" role="alert"></p>
+<div id="view" hidden>
+<nav><button>预测明细</button><button>产品目录</button><button>字段说明</button></nav>
+<section class="row pad filters" id="filters">
+<label>预测版本<select id="version"></select></label><label>品牌<select id="brand"></select></label>
+<label>机型<select id="family"></select></label><label>地区<select id="geo"></select></label>
+<label>预测月份<select id="month"></select></label>
+<input id="search" type="search" aria-label="搜索品牌或机型" placeholder="搜索品牌或机型"><button id="reset">重置</button>
+</section>
+<section class="grid" id="charts"><div class="total"><span id="caption"></span><b id="sum"></b><small id="stats"></small></div>
+<div><h2>各品牌预测量</h2><div id="brands"></div></div><div><h2>各地区预测量</h2><div id="regions"></div></div></section>
+<section>
+<div class="row between pad"><h2 id="heading"></h2><small id="count"></small></div>
+<div class="scroll"><table><thead id="head"></thead><tbody id="body"></tbody></table></div>
+<div class="row between pad" id="pages"><small id="range"></small><div class="row"><button id="prev">上一页</button><span id="page"></span><button id="next">下一页</button></div></div>
+</section>
+<footer>表关联　<code>prg.product_id → product.id</code>　每条预测记录对应一个机型。</footer>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US');
+const tabs=[...document.querySelectorAll('nav button')];
+const columns=[
+{id:'记录 ID',version:'版本',brand:'品牌',family:'机型',geo:'地区',month:'预测月份',volume:'PRG 预测量'},
+{id:'产品 ID',brand:'品牌',family:'机型',action:'明细'},
+{table:'数据表',field:'字段',type:'类型',role:'分类',desc:'说明'}];
+const fields=[
+['product','id','INTEGER','主键','机型唯一编号'],['product','brand','TEXT','产品','品牌'],['product','family','TEXT','产品','机型名称'],
+['prg','id','INTEGER','主键','预测记录唯一编号'],['prg','product_id','INTEGER','关联','对应 product.id'],
+['prg','version','INTEGER','版本','预测发布版本，按版本独立汇总'],['prg','geo','TEXT','地区','预测覆盖地区'],
+['prg','month','TEXT','时间','预测所属月份'],['prg','volume','INTEGER','指标','预测数量，按 prg.total 求和']
+].map(([table,field,type,role,desc])=>({table,field,type,role,desc}));
+let products=[],records=[],tab=0,page=0,sort='',dir=1;
+const size=12,unique=a=>[...new Set(a)].sort(),keys=['version','brand','family','geo','month'];
+function options(key,values,all=true){
+ const select=$(key),previous=select.value;
+ select.replaceChildren(...(all?[new Option('全部','')]:[]),...values.map(v=>new Option(v,v)));
+ if(previous && values.some(v=>String(v)===previous))select.value=previous;
+}
+function families(){
+ options('family',unique(products.filter(p=>!$('brand').value||p.brand===$('brand').value).map(p=>p.family)));
+}
+async function load(){
+ $('refresh').disabled=true;
+ try{
+  const r=await fetch('/api/lab-data',{cache:'no-store'});
+  if(!r.ok)throw Error();
+  const data=await r.json();
+  products=data.products;
+  const lookup=new Map(products.map(p=>[p.id,p]));
+  records=data.records.map(r=>({...r,brand:lookup.get(r.product_id)?.brand??'未知',family:lookup.get(r.product_id)?.family??'未知'}));
+  options('version',unique(records.map(r=>r.version)).reverse(),false);
+  options('brand',unique(products.map(p=>p.brand)));families();
+  for(const k of ['geo','month'])options(k,unique(records.map(r=>r[k])));
+  $('summary').textContent='SQLite 模拟数据 · '+products.length+' 个机型 · '+records.length+' 条预测记录';
+  $('time').textContent='读取于 '+new Date().toLocaleTimeString('zh-CN',{hour12:false});
+  $('err').textContent='';$('view').hidden=false;render();
+ }catch{$('err').textContent='数据读取失败，请检查 4107 服务后刷新。';}
+ finally{$('refresh').disabled=false;}
+}
+function node(tag,text,cls=''){const a=document.createElement(tag);a.textContent=text;a.className=cls;return a}
+function chart(rows,key,id){
+ const sums=new Map(),box=$(id);box.replaceChildren();
+ for(const r of rows)sums.set(r[key],(sums.get(r[key])||0)+r.volume);
+ const max=Math.max(1,...sums.values());
+ if(!rows.length)box.append(node('p','暂无数据','muted'));
+ for(const [label,value] of [...sums].sort((a,b)=>b[1]-a[1])){
+  const row=node('div','','bar'),track=node('i',''),bar=node('em','');
+  bar.style.width=(100*value/max)+'%';track.append(bar);
+  row.append(node('span',label),track,node('b',fmt(value)));box.append(row);
+ }
+}
+function switchTab(i){tab=i;sort='';dir=1;render()}
+function drill(p){
+ $('brand').value=p.brand;families();$('family').value=p.family;
+ $('geo').value=$('month').value=$('search').value='';switchTab(0);
+}
+function render(reset=true){
+ if(reset)page=0;
+ tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===tab)));
+ $('filters').hidden=tab===2;$('charts').hidden=tab!==0;
+ for(const k of keys)$(k).parentElement.hidden=tab===1&&k!=='brand';
+ const term=$('search').value.trim().toLowerCase();
+ let rows=tab===2?fields.slice():(tab===1?products:records).filter(r=>
+  (tab===1?['brand']:keys).every(k=>!$(k).value||String(r[k])===$(k).value)&&
+  (r.brand+' '+r.family).toLowerCase().includes(term));
+ if(tab===0){
+  $('caption').textContent=($('version').value||'—')+' 版 · PRG 总量';
+  $('sum').textContent=rows.length?fmt(rows.reduce((n,r)=>n+r.volume,0)):'—';
+  $('stats').textContent=unique(rows.map(r=>r.product_id)).length+' 个机型 · '+rows.length+' 条记录';
+  chart(rows,'brand','brands');chart(rows,'geo','regions');
+ }
+ if(sort)rows.sort((a,b)=>dir*(typeof a[sort]==='number'?a[sort]-b[sort]:String(a[sort]).localeCompare(String(b[sort]))));
+ $('heading').textContent=['预测明细 · prg','产品目录 · product','字段说明 · SQLite'][tab];
+ $('count').textContent='共 '+rows.length+' 条';
+ const header=node('tr','');$('head').replaceChildren(header);$('body').replaceChildren();
+ for(const [key,title] of Object.entries(columns[tab])){
+  const th=node('th','',key==='volume'?'num':'');header.append(th);
+  if(key==='action'){th.textContent=title;continue}
+  const b=node('button',title+(key===sort?(dir===1?' ↑':' ↓'):' ↕'));
+  b.onclick=()=>{dir=sort===key?-dir:1;sort=key;render()};th.append(b);
+ }
+ const start=page*size;
+ for(const r of rows.slice(start,start+size)){
+  const tr=node('tr','');$('body').append(tr);
+  for(const key of Object.keys(columns[tab])){
+   const td=node('td',key==='volume'?fmt(r[key]):r[key]??'',key==='volume'?'num':'');tr.append(td);
+   if(key==='action'){const b=node('button','查看预测 →','link');b.onclick=()=>drill(r);td.append(b)}
+  }
+ }
+ if(!rows.length){const tr=node('tr',''),td=node('td','没有匹配记录，请调整筛选条件。');td.colSpan=Object.keys(columns[tab]).length;tr.append(td);$('body').append(tr)}
+ $('pages').hidden=rows.length<=size;
+ $('range').textContent='第 '+(start+1)+' – '+Math.min(start+size,rows.length)+' 条';
+ $('page').textContent=(page+1)+' / '+Math.ceil(rows.length/size);
+ $('prev').disabled=!page;$('next').disabled=start+size>=rows.length;
+}
+tabs.forEach((b,i)=>b.onclick=()=>switchTab(i));
+keys.forEach(k=>$(k).onchange=()=>{if(k==='brand')families();render()});
+$('search').oninput=()=>render();
+$('prev').onclick=()=>{page--;render(false)};$('next').onclick=()=>{page++;render(false)};
+$('reset').onclick=()=>{keys.forEach(k=>$(k).selectedIndex=0);$('search').value='';families();switchTab(tab)};
+$('refresh').onclick=load;load();
+</script></html>

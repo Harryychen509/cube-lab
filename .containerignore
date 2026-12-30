@@ -5,6 +5,7 @@
 !server.js
 !launch.js
 !index.html
+!database.html
 !demo.sqlite
 !model/
 !model/cubes/

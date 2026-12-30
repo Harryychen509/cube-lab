@@ -14,6 +14,11 @@ async function ready() {
 }
 
 async function verify() {
+  const browser = await fetch(base + '/database');
+  assert.ok(browser.ok && (await browser.text()).includes('数据库浏览'));
+  const snapshot = await (await fetch(base + '/api/lab-data')).json();
+  assert.equal(snapshot.products.length, 6);
+  assert.equal(snapshot.records.length, 144);
   const query = {
     measures: ['prg.total'],
     dimensions: ['product.brand', 'prg.geo'],

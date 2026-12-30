@@ -1,10 +1,18 @@
-# Cube Lab v1.1.0 · PRG 查询实验室
+# Cube Lab v1.2.0 · PRG 查询实验室
 
 **内网访问地址**　[http://10.119.167.238:4108/](http://10.119.167.238:4108/)
 
 已获准访问的内网设备可以直接打开网页，无需安装。若工作电脑的 IP 发生变化，请以启动窗口显示的地址为准。
 
 用 Cube Core、SQLite 和 144 条可复现的模拟预测记录练习 Cube Query。页面可编辑 JSON、运行查询、查看生成的 SQL 和参数。仓库包含两张表、两个 YAML 模型、五个内置示例、第六步「自由查询」和启动脚本。
+
+## v1.2.0 新功能与升级
+
+- **数据库浏览** 在新标签页查看预测明细、产品目录、字段说明和汇总图表。刷新时直接读取随包模拟库。
+- **SQL 阅读** 默认按子句排版，支持查看原始 SQL 和绑定参数。保留五个示例与自由查询，移除练习提示和参考答案。
+- **多步分析** 在 4108 页面选择品牌排名、品牌占比或版本对比，预览后运行。生成新问题需配置模型。离线示例不依赖模型。
+
+**升级必须同步更新后端和入口**。先关闭旧入口，备份本机 `config.json`。停止 4107 服务（Windows 按 Ctrl+C 或执行 `podman stop cube-lab-demo`）。将对应后端解压到新目录并按下表启动。Podman 升级时先执行新版 `sh run-offline.sh` 导入新镜像。再解压新版内网入口到独立目录，复制原配置并运行 `start.cmd`。检查防火墙规则是否匹配新路径。仅替换 HTML 会缺少新接口。
 
 ## 直接下载运行
 
@@ -74,20 +82,24 @@ Windows 安装 [Podman CLI](https://podman.io/getting-started/installation) 后�
 
 关闭占用 4107 的本机版后，双击 **start-podman.cmd**。浏览器会打开 http://127.0.0.1:4107/ 。执行 `podman stop cube-lab-demo` 停止服务，容器自动删除，镜像留在本机供下次启动使用。
 
-### 项目镜像源
+<a id="podman-registry"></a>
+### 使用自己的 Podman 镜像源
 
-默认从 Amazon ECR Public 下载 Node.js 22.24.0 trixie。Containerfile 锁定镜像索引的 SHA-256。配置只影响本项目的基础镜像。Podman machine 初始化、npm 和 GitHub 上的原生依赖仍通过各自的下载地址获取。
+**已下载 Linux x86_64 离线包**　直接执行 `sh run-offline.sh`。本机已有其他镜像源也无需更改。它用 `podman load` 导入本地镜像并以 `--pull=never` 启动。需要 AI 与多步查询功能时，请搭配上面的 4108 部署步骤。
 
-在 Containerfile 所在目录手动构建或更新时执行以下命令。旧容器运行中时先停止它。
+**从源码构建**　先停止占用 4107 或同名的旧容器。以下方式任选一种。升级时使用 `--build` 避免复用旧镜像。
 
-```powershell
-podman build -f Containerfile -t localhost/cube-lab:node-797b6501 .
-podman run -d --rm --name cube-lab-demo -p 127.0.0.1:4107:4107 localhost/cube-lab:node-797b6501
-podman logs cube-lab-demo
+- Debian / WSL 已为 Docker Hub 配置 Podman 镜像加速时，使用 `NODE_REPOSITORY=docker.io/library/node sh start-podman.sh --build`，沿用 Podman 现有配置。Docker 的 daemon.json 不会传递给 Podman。
+- 已有单独的 Podman 配置文件时，执行 `CONTAINERS_REGISTRIES_CONF=/实际路径/registries.conf sh start-podman.sh --build`，文件需配置 docker.io 的镜像规则。
+- 有专用仓库时，用实际 Node 仓库路径替换下例中的示例值。Windows PowerShell 从源码目录执行第二段。
+
+```sh
+NODE_REPOSITORY=registry.example.com/library/node sh start-podman.sh --build
 ```
 
-如需切换到 DaoCloud，可在 PowerShell 里指定源并重新构建，然后双击启动脚本。公司内部镜像仓库也可以使用同样的参数，填入含仓库路径、不带标签的镜像名，仓库中需要有相同摘要的镜像。
-
 ```powershell
-podman build --build-arg NODE_REPOSITORY=docker.m.daocloud.io/library/node -f Containerfile -t localhost/cube-lab:node-797b6501 .
+$env:NODE_REPOSITORY = "registry.example.com/library/node"
+.\start-podman.cmd --build
 ```
+
+仓库路径不含协议、标签或摘要，可带端口。需要认证时先用 `podman login` 登录对应仓库。Containerfile 固定 Node 22.24.0 的多架构索引摘要，镜像源必须保留该摘要。缺少索引或 npm 无法联网时，优先选适配架构的离线包。默认使用 Amazon ECR Public。脚本不会改写系统镜像源。
