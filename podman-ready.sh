@@ -6,7 +6,7 @@ command -v curl >/dev/null || { echo "Install curl first." >&2; exit 1; }
 podman info >/dev/null
 
 current_image() {
-    [ "$(podman image inspect --format '{{ index .Labels "cube.lab.release" }}' "$image" 2>/dev/null)" = "1.2.1" ]
+    [ "$(podman image inspect --format '{{ index .Labels "cube.lab.release" }}' "$image" 2>/dev/null)" = "1.3.0" ]
 }
 
 start_lab() {
@@ -25,7 +25,7 @@ start_lab() {
     echo "等待 Cube Lab 启动…"
     deadline=$(( $(date +%s) + 60 ))
     while [ "$(date +%s)" -lt "$deadline" ]; do
-        if curl --noproxy '*' -fs --max-time 2 "$url" | grep -F 'PRG 查询实验室 · v1.2.1' >/dev/null &&
+        if curl --noproxy '*' -fs --max-time 2 "$url" | grep -F 'PRG 查询实验室 · v1.3.0' >/dev/null &&
            curl --noproxy '*' -fsI --max-time 2 "$url" >/dev/null; then
             echo "Cube Lab ready: $url"
             echo "Stop: podman stop $name"

@@ -1,9 +1,14 @@
-## Cube Lab v1.2.1 · Podman 一键启动
+## Cube Lab v1.3.0 · AI 生成并运行
 
-- 若旧容器仍在运行，升级前执行一次 `podman stop cube-lab-demo`。完整解压新版 Linux ZIP 后，在解压目录运行 `sh run-offline.sh`。以后使用同一命令启动，无需提前运行 curl 或手动 podman run。
-- 自动复用新版镜像和容器，等待首页就绪。看到 Cube Lab ready 后，`curl -I http://127.0.0.1:4107/` 应返回 HTTP 200。
-- Windows 内网入口会等待后端约一分钟。已有 v1.2.0 入口可继续使用，更新入口时保留 config.json。
-- 保留数据库浏览、SQL 排版及多步分析。
+在 4108 页面点击「生成并运行」，通过校验后自动执行单次查询、占比或跨版本比较，并展示结果、JSON 和 SQL。修改 JSON 后仍可手动运行。离线示例不自动执行。
+
+### 从 v1.2.1 升级
+
+只需下载 cube-lab-lan-windows-x64.zip。停止旧入口，备份 config.json 和已有的 company-ca.pem，将新版完整解压至原入口目录，保留本机配置。双击 start.cmd 后强制刷新页面。现有 4107 服务和 Podman 镜像可以继续使用。
+
+- start.cmd 默认使用系统受信任证书，保留 start-system-ca.cmd 兼容入口。
+- check-tls.cmd 只验证 HTTPS 证书。test-once.cmd 通过运行中的入口调用一次模型。
+- 改进推理标签和 JSON 解析，区分证书、网络、超时和返回格式错误。模型超时为 120 秒。
 
 ### 从 v1.1.0 升级
 

@@ -41,7 +41,7 @@ small,#status{color:#506976;font-size:14px}
 #parameters:not(:empty){margin-bottom:10px}
 </style>
 <main>
-<header><span>Cube Lab　/　PRG 查询实验室 · v1.2.1</span><small>本地模拟数据 · SQLite × Cube Core</small><a href="/database" target="_blank" rel="noopener" style="color:white;background:#10685f;padding:8px 16px;border-radius:8px;text-decoration:none;font-size:15px">数据库浏览 ↗</a></header>
+<header><span>Cube Lab　/　PRG 查询实验室 · v1.3.0</span><small>本地模拟数据 · SQLite × Cube Core</small><a href="/database" target="_blank" rel="noopener" style="color:white;background:#10685f;padding:8px 16px;border-radius:8px;text-decoration:none;font-size:15px">数据库浏览 ↗</a></header>
 <details><summary>先看数据表与 Cube 模型</summary>
 <p>product 存放 6 个机型。prg 的一行代表一个版本、一个机型、一个地区、一个预测月的数量。两个版本对同一季度做预测，比较时要分开统计。</p>
 <pre>product (id, brand, family)
@@ -73,7 +73,7 @@ joins:
 </form>
 <p>只输入练习问题。问题和模拟表结构会发送到配置的模型。</p>
 <div class="row"><input id="question" maxlength="1000" placeholder="203502 版各品牌 PRG 从高到低排序" style="font:inherit;flex:1;min-width:180px;padding:8px">
-<button id="ask">生成查询</button></div>
+<button id="ask">生成并运行</button></div>
 <div class="row" id="samples" style="margin-top:12px"><small>离线示例</small></div>
 <details><summary>简单与复杂问题的提示词</summary><pre id="prompts"></pre></details>
 <small id="feedback"  role="status"></small>
@@ -237,7 +237,7 @@ async function run(){
       parts=results.map(([,c])=>c.sql.sql);renderSQL();
       el('parameters').textContent=parts.map(([,v],i)=>'查询 '+(i+1)+' 参数 '+JSON.stringify(v)).join('\n');
       el('status').textContent='2 次查询 · '+rows.length+' 行';
-      return;
+      return true;
     }
     const [result,compiled] = await Promise.all([request('load',query),request('sql',query)]);
     if(ticket !== revision) return;
@@ -247,6 +247,7 @@ async function run(){
     renderSQL();
     el('parameters').textContent = params.length ? '绑定参数  ' + JSON.stringify(params) : '无绑定参数';
     el('status').textContent = result.data.length+' 行';
+    return true;
   }catch(error){
     if(ticket === revision) el('status').textContent = error.message;
   }
@@ -303,7 +304,7 @@ el('settings').onsubmit = async event=>{
     if(!response.ok) { status.textContent = result.error; return; }
     saved = result;
     toggleSettings(false);
-    el('feedback').textContent = '配置已生效。输入练习问题，点击「生成查询」测试连接。';
+    el('feedback').textContent = '配置已生效。输入练习问题，点击「生成并运行」测试连接。';
   } catch { status.textContent = '保存未确认，请刷新后检查配置。'; }
   finally { fields.forEach(field=>field.disabled=false); }
 };
@@ -330,19 +331,26 @@ function fillPlan(query,source){
 el('ask').onclick = async ()=>{
   const feedback = el('feedback');
   const ticket = revision;
+  const question = el('question').value.trim();
+  if(!question){feedback.textContent='请先输入问题。';return;}
+  if(current !== freeIndex && draft && !confirm('用 AI 查询替换已有的自由查询草稿？'))return;
   el('ask').disabled = true;
   feedback.textContent = '正在生成…';
   try {
     const response = await fetch('/ask',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({question:el('question').value})});
+      body:JSON.stringify({question})});
     const data = await response.json();
     if (!response.ok) throw Error(data.error);
-    if (ticket !== revision) throw Error('编辑器已更改，请重新生成。');
-    if(current !== freeIndex && draft && !confirm('用 AI 查询替换已有的自由查询草稿？')){
-      feedback.textContent = '已保留原草稿。';
-      return;
-    }
-    fillPlan(data.query,'AI 草稿');
+    if (ticket !== revision || question!==el('question').value.trim())
+      throw Error('问题或编辑器已更改，已取消自动运行。');
+    Planner.compile(data.query);
+    fillPlan(data.query,'AI 查询');
+    el('intro').textContent='已通过格式校验。可查看 JSON 和 SQL，编辑后点击「运行查询」重新计算。';
+    feedback.textContent='已生成，正在运行…';
+    const execution=revision+1;
+    const ok=await run();
+    feedback.textContent=execution!==revision?'页面已更改，已忽略旧结果。':
+      ok?'查询完成 · '+el('status').textContent:'执行失败 · '+el('status').textContent;
   } catch (err) {feedback.textContent = err.message;}
   finally {el('ask').disabled = false;}
 };

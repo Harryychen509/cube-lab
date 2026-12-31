@@ -12,7 +12,11 @@ jobs:
           persist-credentials: false
       - name: Build and verify the published port and sample query
         run: |
-          sh start-podman.sh --build
+          # Only retry the build, never run a second container.
+          if ! NODE_REPOSITORY=docker.io/library/node sh start-podman.sh --build; then
+            if podman container exists cube-lab-demo; then exit 1; fi
+            sh start-podman.sh --build
+          fi
           trap 'podman logs cube-lab-demo; podman stop cube-lab-demo' EXIT
           curl -fsS --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:4107/ -o /dev/null
           podman exec cube-lab-demo node launch.js --test
@@ -97,7 +101,7 @@ jobs:
           node --check lan/gateway.js
           node --check lan/start.js
           node --check lan/planner.js
-          zip -1 -j cube-lab-lan-windows-x64.zip lan/{node.exe,LICENSE,start.cmd,start.js,gateway.js,planner.js,index.html,config.example.json,firewall.ps1,README.md} database.html
+          zip -1 -j cube-lab-lan-windows-x64.zip lan/{node.exe,LICENSE,start.cmd,start-system-ca.cmd,check-tls.cmd,check-tls.js,test-once.cmd,start.js,gateway.js,planner.js,index.html,config.example.json,firewall.ps1,README.md} database.html
           unzip -t cube-lab-lan-windows-x64.zip
           sha256sum cube-lab-*.zip > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "Cube Lab $GITHUB_REF_NAME" --notes-file QUICKSTART.txt cube-lab-*.zip SHA256SUMS.txt

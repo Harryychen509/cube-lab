@@ -112,14 +112,32 @@ async function generate(req,res) {
     const key = envKey || config.apiKey;
     if (key) headers.Authorization = 'Bearer ' + key;
     const response = await fetch(endpoint, {
-      method:'POST', headers, redirect:'error', signal:AbortSignal.timeout(60000),
+      method:'POST', headers, redirect:'error', signal:AbortSignal.timeout(120000),
       body:JSON.stringify({model:config.model, stream:false, messages:[
         {role:'system',content:prompt},{role:'user',content:question}
       ]})
     });
     if (!response.ok) return json(res,502,{error:'模型接口返回 HTTP ' + response.status});
-    const content = (await response.json()).choices[0].message.content;
-    const query = JSON.parse(content.trim().replace(/^```(?:json)?/i,'').replace(/```$/,''));
+    const text = await response.text();
+    let data;
+    try { data = JSON.parse(text); }
+    catch {
+      const kind = /^\s*</.test(text) ? 'HTML，可能跳转到了登录页面' :
+        /^\s*data:/.test(text) ? '流式数据，请确认支持 stream=false' : '非 JSON 或空响应';
+      return json(res,502,{error:'HTTP '+response.status+'，接口返回'+kind+'。'});
+    }
+    const choice = data?.choices?.[0];
+    if (choice?.finish_reason === 'length') return json(res,502,{error:'模型输出被截断，请检查推理与输出长度限制。'});
+    const msg = choice?.message;
+    let content = msg?.content;
+    if(Array.isArray(content)) content=content.map(x=>x?.text || '').join('');
+    if(typeof content!=='string'||!content.trim()) return json(res,502,{error:msg?.reasoning_content?
+      '响应只有推理内容，没有最终答案。':'响应缺少 choices[0].message.content，请核对接口格式。'});
+    content=content.trim().replace(/^<think>[\s\S]*?<\/think>/i,'').trim();
+    const block=content.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+    let query;
+    try { query=JSON.parse(block?block[1]:content); }
+    catch {return json(res,422,{error:'模型已连接，但最终答案不是有效的查询 JSON。'});}
     if(typeof query?.error==='string')return json(res,422,{error:query.error.slice(0,250)});
     try {
       planner.compile(query);
@@ -127,8 +145,15 @@ async function generate(req,res) {
       if (/增减|增长率|变化量|CTC/i.test(question) && query.operation!=='compare')throw Error('请明确目标版和基准版。');
     } catch(err){return json(res,422,{error:err.message});}
     return json(res,200,{query});
-  } catch {
-    return json(res,502,{error:'请检查模型地址、连接和返回的 JSON 格式。'});
+  } catch(err) {
+    const code=err.cause?.code || err.name;
+    const hint=err.name==='TimeoutError'?'模型等待超过 120 秒':
+      /CERT|TLS|SSL|ISSUER|SELF_SIGNED|UNABLE_TO_VERIFY_LEAF_SIGNATURE/.test(code)?'证书验证失败，请联系 IT 核对受信任证书':
+      /ENOTFOUND|EAI_AGAIN/.test(code)?'域名解析失败，请检查公司网络或 VPN':
+      /redirect/i.test(err.cause?.message||'')?'接口返回重定向，请确认 API 入口和登录要求':
+      /TIMEOUT|ETIMEDOUT/.test(code)?'网络连接或读取超时':
+      '模型连接或读取失败，请检查代理和网络';
+    return json(res,502,{error:hint+' ('+code+')'});
   } finally {
     busy = false;
   }

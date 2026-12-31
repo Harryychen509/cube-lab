@@ -10,3 +10,5 @@ node_modules/
 /lan/node.exe
 
 /lan/config.json.*.tmp
+
+/lan/*.pem
