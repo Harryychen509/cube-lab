@@ -23,6 +23,12 @@ jobs:
           sha256sum cube-lab-amd64.tar.gz > SHA256SUMS
           podman rmi localhost/cube-lab:podman
           sh run-offline.sh
+          curl -fsSI http://127.0.0.1:4107/
+          first=$(podman inspect --format '{{.ID}}' cube-lab-demo)
+          sh run-offline.sh
+          test "$first" = "$(podman inspect --format '{{.ID}}' cube-lab-demo)"
+          podman stop cube-lab-demo
+          sh run-offline.sh
           trap 'podman logs cube-lab-demo; podman stop cube-lab-demo' EXIT
           curl -fsS --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:4107/ -o /dev/null
           podman exec cube-lab-demo node launch.js --test
@@ -35,6 +41,7 @@ jobs:
             cube-lab-amd64.tar.gz
             SHA256SUMS
             run-offline.sh
+            podman-ready.sh
 
   windows-package:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -122,6 +129,12 @@ jobs:
           curl -fsSLO --retry 4 --retry-all-errors "$URL/cube-lab-linux-amd64.zip"
           curl -fsSL --retry 4 --retry-all-errors "$URL/SHA256SUMS.txt" | grep 'linux-amd64.zip' | sha256sum -c -
           unzip cube-lab-linux-amd64.zip
+          sh run-offline.sh
+          curl -fsSI http://127.0.0.1:4107/
+          first=$(podman inspect --format '{{.ID}}' cube-lab-demo)
+          sh run-offline.sh
+          test "$first" = "$(podman inspect --format '{{.ID}}' cube-lab-demo)"
+          podman stop cube-lab-demo
           sh run-offline.sh
           trap 'podman stop cube-lab-demo' EXIT
           curl -fsS --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:4107/ -o /dev/null

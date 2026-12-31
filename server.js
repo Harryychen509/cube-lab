@@ -34,7 +34,8 @@ app.use((req, res, next) => {
       (req.headers.origin && req.headers.origin !== 'http://127.0.0.1:4107')) {
     return res.sendStatus(403);
   }
-  if (req.method !== 'GET' || !['/', '/database', '/api/lab-data', '/cubejs-api/v1/load', '/cubejs-api/v1/sql', '/cubejs-api/v1/meta'].includes(req.path)) {
+  const homeHead = req.method === 'HEAD' && req.path === '/';
+  if ((!homeHead && req.method !== 'GET') || !['/', '/database', '/api/lab-data', '/cubejs-api/v1/load', '/cubejs-api/v1/sql', '/cubejs-api/v1/meta'].includes(req.path)) {
     return res.sendStatus(404);
   }
   next();

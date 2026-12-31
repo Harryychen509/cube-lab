@@ -142,7 +142,7 @@ const server = http.createServer(async (req,res)=>{
   if (req.url === '/model-settings') return configure(req,res);
   if (req.method === 'POST' && req.url === '/ask' && req.headers.origin === origin &&
       req.headers['content-type'] === 'application/json') return generate(req,res);
-  if (req.method !== 'GET') return json(res,405,{error:'Method not allowed'});
+  if (req.method !== 'GET' && !(req.method === 'HEAD' && req.url === '/')) return json(res,405,{error:'Method not allowed'});
   if (req.url === '/planner.js') {
     res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'});
     return res.end(fs.readFileSync('planner.js'));

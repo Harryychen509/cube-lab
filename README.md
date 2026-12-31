@@ -1,4 +1,4 @@
-# Cube Lab v1.2.0 · PRG 查询实验室
+# Cube Lab v1.2.1 · PRG 查询实验室
 
 **内网访问地址**　[http://10.119.167.238:4108/](http://10.119.167.238:4108/)
 
@@ -6,7 +6,13 @@
 
 用 Cube Core、SQLite 和 144 条可复现的模拟预测记录练习 Cube Query。页面可编辑 JSON、运行查询、查看生成的 SQL 和参数。仓库包含两张表、两个 YAML 模型、五个内置示例、第六步「自由查询」和启动脚本。
 
-## v1.2.0 新功能与升级
+## v1.2.1 一条命令启动 Podman
+
+升级前若旧版容器正在运行，先执行 `podman stop cube-lab-demo`。完整解压新版 Linux 离线 ZIP，保留所有文件。首次和后续启动都在解压目录执行 `sh run-offline.sh`。需要 Podman、curl 和 sha256sum。首次自动校验、导入镜像，以后复用对应版本。脚本等待 4107 首页 GET 和 HEAD 检查通过后显示 Cube Lab ready。重复运行不会再建同名容器。遇到其他版本或同名冲突会提示检查，不自动删除。
+
+启动后可用 `curl -I http://127.0.0.1:4107/` 验证 HTTP 200。使用内网入口时，另行启动 Windows 入口 start.cmd，它会等待本机后端约一分钟。v1.2.0 用户只修复 4107 时更新后端即可。需要入口自动等待时一并更新 4108 包并保留 config.json。
+
+## 从 v1.1.0 升级与功能介绍
 
 - **数据库浏览** 在新标签页查看预测明细、产品目录、字段说明和汇总图表。刷新时直接读取随包模拟库。
 - **SQL 阅读** 默认按子句排版，支持查看原始 SQL 和绑定参数。保留五个示例与自由查询，移除练习提示和参考答案。
@@ -25,10 +31,10 @@
 
 **首次验证**　打开 [本地实验室](http://127.0.0.1:4107/)，点击“版本”并运行查询。确认页面显示查询结果和生成的 SQL。若页面打不开，请确认端口 4107 空闲，并查看启动窗口的提示。
 
-**停止和重启**　Windows 版在命令窗口按 Ctrl+C 停止，下次双击启动。Podman 版执行 `podman stop cube-lab-demo` 停止。再次运行可直接使用已导入的镜像。
+**停止和重启**　Windows 版在命令窗口按 Ctrl+C 停止，下次双击启动。Podman 版执行 `podman stop cube-lab-demo` 停止。离线版再次启动仍在解压目录执行下方命令。
 
 ```sh
-podman run --pull=never -d --rm --name cube-lab-demo -p 127.0.0.1:4107:4107 localhost/cube-lab:podman
+sh run-offline.sh
 ```
 
 **校验下载**　可用 [SHA256SUMS.txt](https://github.com/Harryychen509/cube-lab/releases/latest/download/SHA256SUMS.txt) 核对压缩包。Windows PowerShell 执行 `Get-FileHash .\cube-lab-windows-x64.zip`，Linux 执行 `sha256sum cube-lab-linux-amd64.zip`。

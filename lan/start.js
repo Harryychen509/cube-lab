@@ -40,12 +40,15 @@ async function setup() {
 async function start() {
   process.chdir(__dirname);
   if (!fs.existsSync('config.json')) await setup();
-  const response = await fetch('http://127.0.0.1:4107/', {signal:AbortSignal.timeout(4000)})
-    .catch(() => null);
-  if (!response?.ok || !(await response.text()).includes('Cube Lab')) {
-    throw Error('请先启动本机 Cube Lab，确认 http://127.0.0.1:4107/ 可用后再启动内网入口。');
+  console.log('正在等待本机 Cube Lab 4107 服务…');
+  const deadline = Date.now() + 60000;
+  while (Date.now() < deadline) {
+    const ready = await fetch('http://127.0.0.1:4107/', {signal:AbortSignal.timeout(2000)})
+      .then(async res => res.ok && (await res.text()).includes('Cube Lab')).catch(() => false);
+    if (ready) { require('./gateway.js'); return; }
+    await new Promise(resolve => setTimeout(resolve,1000));
   }
-  require('./gateway.js');
+  throw Error('本机 4107 服务未就绪。请检查 Debian 中的 sh run-offline.sh 和 Windows 本机访问。');
 }
 start().catch(error => {
   console.error(error instanceof SyntaxError ? '请检查本地 JSON 配置格式。' : error.message);
